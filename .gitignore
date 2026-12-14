@@ -1,0 +1,19 @@
+## .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userprefs
+TestResults/
+publish/
+*.swp
+
+## CSDL & log sinh ra khi chạy
+*.db
+*.db-shm
+*.db-wal
+Logs/
+
+## File khóa tạm của Word
+~$*.docx
