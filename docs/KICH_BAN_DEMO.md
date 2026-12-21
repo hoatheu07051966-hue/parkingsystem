@@ -34,12 +34,13 @@ Chuẩn bị: xóa `bin\...\Data\parking.db` để có dữ liệu mẫu sạch.
 | 20 | Tab *Biểu phí*: thêm `PR_MB_X` Xe máy 17:00–19:00 | Báo chồng lấn khung giờ | BR-09 |
 | 21 | Thêm `PR_MB_LATE` 22:00–23:00, 5.000đ | Lưu thành công (khung nửa mở) | UC-09 |
 | 22 | Tra mức phạt `Overnight` tại ngày bất kỳ | 50.000đ, hiệu lực từ 01/01/2026 | `GetViolationTypeByCodeAsync(code, at)` |
-| 23 | Tab *Báo cáo*: 01/05/2026 → 31/05/2026, *Doanh thu* | 164.600đ, phạt 150.000đ, 4 hóa đơn | UC-10, khớp TC20 |
+| 23 | Tab *Báo cáo*: 01/05/2026 → 31/05/2026, *Doanh thu* | 164.000đ, phạt 150.000đ, 4 hóa đơn (lượt S1 của `T_SV_01` đã giảm 10%: 5.400đ) | UC-10, khớp TC20 |
 | 24 | Chọn ngày đến hôm nay, *Doanh thu* và *Vi phạm* | Có thêm các khoản vừa thu ở Phần 1 | UC-10 |
 
 ## Phần 3 — Code & mở rộng (mỗi người ≈ 2 phút)
 
 1. Chạy `dotnet test` → 20/20 ca đạt (TV1: TC01–TC10, TV2: TC11–TC20).
 2. TV1 chỉ ra dòng `notifier.Subscribe(new CapacityLogFileObserver(...))` trong `Bootstrap/Program.cs`, cho xe vào → mở `Logs/capacity.log` cạnh `.exe`.
-3. TV2 chỉ ra dòng `AddScoped<IPaymentMethod, EWalletPayment>()`: combobox thanh toán có "Ví điện tử" mà `GateService`/`UcGateControl` không sửa; đặt `"WeekendFlatRate": 3000` để chạy `WeekendFlatPricingStrategy`.
-4. Mỗi người giải thích một hàm của người kia (ví dụ TV1 giải thích `StaffDiscountDecorator`, TV2 giải thích `CheckOutAsync`).
+3. TV2 chỉ ra dòng `AddScoped<IPaymentMethod, EWalletPayment>()`: combobox thanh toán có "Ví điện tử" mà `GateService`/`UcGateControl` không sửa; đặt `"WeekendFlatRate": 3000` để chạy `WeekendFlatPricingStrategy` (xét từng ngày: T6 16:00 → CN 10:00 = 12.000đ; CN 20:00 → T2 08:00 = 5.000đ — TC12).
+4. **Demo mở rộng `BankCardPayment` (đã chuẩn bị sẵn, không gõ code trực tiếp):** mở `Domain/Patterns/Extensions/BankCardPayment.cs` và dòng `AddScoped<IPaymentMethod, BankCardPayment>()` trong `Program.cs`. Chạy app → khung UC-02 có thêm "Thẻ ngân hàng (POS)". Xuất xe bằng phương thức này, **bỏ trống** *Mã tham chiếu* → báo cần mã chuẩn chi; nhập `POS-0012345` → thu thành công. Nếu cần dự phòng: `dotnet test --filter "FullyQualifiedName~TC16"` (TC16 kiểm `BankCard`).
+5. Mỗi người giải thích một hàm của người kia (ví dụ TV1 giải thích `StaffDiscountDecorator`, TV2 giải thích `CheckOutAsync`).

@@ -54,7 +54,7 @@ và nạp dữ liệu mẫu liên thông. **Khi đổi entity hoặc `AppDbConte
 | `truccong1` | `Gate@123` | Nhân viên trực cổng |
 | `truccong2` | `Gate@123` | Nhân viên trực cổng |
 
-Thẻ mẫu: `T_SV_01` (194.000đ), `T_SV_02` (50.000đ, đang gửi xe `30E1-55588` tại B01), `T_CB_01` (cán bộ, 498.400đ),
+Thẻ mẫu: `T_SV_01` (194.600đ — lượt S1 đã được giảm 10% cho sinh viên), `T_SV_02` (50.000đ, đang gửi xe `30E1-55588` tại B01), `T_CB_01` (cán bộ, 498.400đ),
 `T_LUOT_01` (vãng lai, dùng được), `T_LUOT_02` (vãng lai, đã mất).
 
 ## 4. Đóng gói chạy trên máy khác
@@ -87,7 +87,8 @@ Chép cả thư mục `publish/ParkingApp` sang máy chấm, đặt ở nơi có
 |---|---|---|---|
 | TV1 | Observer | `CapacityLogFileObserver` (`Infrastructure/Logging/CapacityLogFileObserver.cs`) | `notifier.Subscribe(new CapacityLogFileObserver(...))` → ghi `Logs/capacity.log` |
 | TV2 | Strategy thanh toán | `EWalletPayment` (`Domain/Patterns/Extensions/EWalletPayment.cs`) | `services.AddScoped<IPaymentMethod, EWalletPayment>()` → combobox tự có "Ví điện tử" |
-| TV2 | Strategy tính phí | `WeekendFlatPricingStrategy` (`.../WeekendFlatPricingStrategy.cs`) | Bật bằng `"WeekendFlatRate": 3000` trong `appsettings.json` (0 = tắt, dùng `TimeSlotPricingStrategy`) |
+| TV2 | Strategy thanh toán | `BankCardPayment` (`Domain/Patterns/Extensions/BankCardPayment.cs`) | `services.AddScoped<IPaymentMethod, BankCardPayment>()` → combobox tự có "Thẻ ngân hàng (POS)" (bắt buộc mã chuẩn chi) |
+| TV2 | Strategy tính phí | `WeekendFlatPricingStrategy` (`.../WeekendFlatPricingStrategy.cs`) | Bật bằng `"WeekendFlatRate": 3000` trong `appsettings.json` (0 = tắt, dùng `TimeSlotPricingStrategy`); xét **từng ngày**: ngày T7/CN thu đồng giá, phần ngày thường tính theo khung giờ |
 | TV2 | Decorator | `StudentDiscountDecorator` (`.../StudentDiscountDecorator.cs`) | Chuỗi `StudentDiscountDecorator(StaffDiscountDecorator(gốc))`, tỷ lệ `"StudentDiscountRate": 0.1` |
 
 > Tiêu chí 12 và 20 chấm việc **mỗi người tự mở rộng và hiểu code của người kia**: mỗi người nên tự gõ lại lớp mở rộng
