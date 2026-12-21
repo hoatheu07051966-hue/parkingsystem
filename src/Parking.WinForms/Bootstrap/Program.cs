@@ -102,6 +102,7 @@ internal static class Program
         services.AddScoped<IPaymentMethod, CardBalancePayment>();
         services.AddScoped<IPaymentMethod, QrTransferPayment>();
         services.AddScoped<IPaymentMethod, EWalletPayment>(); // Mở rộng OCP (TV2): thêm 1 dòng, GateService không đổi
+        services.AddScoped<IPaymentMethod, BankCardPayment>(); // Mở rộng OCP (TV2, demo): thẻ ngân hàng qua POS
         services.AddScoped<IPaymentMethodResolver, PaymentMethodResolver>();
 
         // ISP: một CardService phục vụ 2 giao diện; một PolicyService phục vụ 2 giao diện

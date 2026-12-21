@@ -7,7 +7,7 @@ namespace Parking.Infrastructure.Persistence;
 
 /// <summary>
 /// Nạp bộ dữ liệu mẫu liên thông đủ 11 bảng khi CSDL trống (sqlite_schema_va_efcore.md — Mục 4.3).
-/// Tổng doanh thu 164.600đ, tổng phạt 150.000đ (dùng cho TC20).
+/// Tổng doanh thu 164.000đ, tổng phạt 150.000đ (dùng cho TC20); ví T_SV_01 còn 194.600đ.
 /// Mọi thực thể được tạo qua phương thức nghiệp vụ của Domain; riêng mã chứng từ cố định
 /// (TX_INIT_01, TX_DEB_01...) được gán bằng reflection chỉ trong lớp seed này.
 /// </summary>
@@ -91,14 +91,15 @@ public static class DataSeeder
         SetId(tCb01.TopUp(500_000, TopUpChannel.BankTransfer, "VCB20260501003", "Nạp đầu kỳ", topUpAt.AddMinutes(20)), "TX_INIT_03");
 
         // ---------- 5 lượt gửi liên thông ----------
-        // S1: T_SV_01, Motorbike 08/05 16:00 → 19:30, phí 6.000đ, trừ ví
+        // S1: T_SV_01 (sinh viên, ưu đãi 10%), Motorbike 08/05 16:00 → 19:30,
+        //     phí gốc 2.000 + 4.000 = 6.000đ → sau StudentDiscountDecorator còn 5.400đ, trừ ví
         var in1 = new DateTime(2026, 5, 8, 16, 0, 0);
         var out1 = new DateTime(2026, 5, 8, 19, 30, 0);
         var s1 = ParkingSession.Start("S_20260508_001", zB01Mb, tSv01,
             VehicleFactory.Create(VehicleType.Motorbike, "29B1-12345"), "images/in/S_20260508_001.jpg", "NV02", in1);
-        SetId(tSv01.Deduct(6_000, s1.SessionId, out1), "TX_DEB_01");
-        s1.Complete(out1, "NV02", 6_000, "images/out/S_20260508_001.jpg");
-        var p1 = Payment.CreateCompleted(s1.SessionId, "CardBalance", 6_000, out1, "TX_DEB_01");
+        SetId(tSv01.Deduct(5_400, s1.SessionId, out1), "TX_DEB_01");
+        s1.Complete(out1, "NV02", 5_400, "images/out/S_20260508_001.jpg", "Ưu đãi sinh viên 10%");
+        var p1 = Payment.CreateCompleted(s1.SessionId, "CardBalance", 5_400, out1, "TX_DEB_01");
 
         // S2: T_CB_01 (cán bộ, ưu đãi 20%), Motorbike 08/05 08:00 → 17:00, phí 1.600đ, trừ ví
         var in2 = new DateTime(2026, 5, 8, 8, 0, 0);

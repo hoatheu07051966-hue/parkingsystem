@@ -71,6 +71,13 @@ public class Phase2Tests
         // Ngày thường vẫn tính theo khung giờ: 16:00 → 20:00 = 6.000đ
         Assert.Equal(6_000, weekend.CalculateFee(GuestSession(friday.AddHours(16)), friday.AddHours(20), rules));
 
+        // Gửi vắt qua cuối tuần — xét từng ngày, không chỉ ngày vào:
+        // Thứ Sáu 16:00 → Chủ nhật 10:00 = T6 (2.000 + 4.000) + T7 3.000 + CN 3.000 = 12.000đ
+        Assert.Equal(12_000, weekend.CalculateFee(GuestSession(friday.AddHours(16)), friday.AddDays(2).AddHours(10), rules));
+        // Chủ nhật 20:00 → Thứ Hai 08:00 = CN 3.000 + T2 ban ngày 2.000 = 5.000đ
+        var sunday = saturday.AddDays(1);
+        Assert.Equal(5_000, weekend.CalculateFee(GuestSession(sunday.AddHours(20)), sunday.AddDays(1).AddHours(8), rules));
+
         // Tương thích ngay với Decorator: cán bộ được giảm 20% trên đồng giá
         var staffSession = TestData.MotorbikeSession(new MemberCard("T_CB_01", TestData.NewStaff()), saturday.AddHours(8));
         Assert.Equal(2_400, new StaffDiscountDecorator(weekend, 0.2).CalculateFee(staffSession, saturday.AddHours(9), rules));
@@ -160,12 +167,13 @@ public class Phase2Tests
     {
         var resolver = new PaymentMethodResolver(new IPaymentMethod[]
         {
-            new CashPayment(), new CardBalancePayment(), new QrTransferPayment(), new EWalletPayment()
+            new CashPayment(), new CardBalancePayment(), new QrTransferPayment(), new EWalletPayment(),
+            new BankCardPayment()
         });
 
         var ewallet = Assert.IsType<EWalletPayment>(resolver.Resolve("EWallet"));
         Assert.True(ewallet.AllowedForLostCard);
-        Assert.Equal(4, resolver.GetAll().Count);
+        Assert.Equal(5, resolver.GetAll().Count);
         Assert.IsType<QrTransferPayment>(resolver.Resolve("qrtransfer")); // không phân biệt hoa thường
 
         var session = GuestSession(May10.AddHours(8));
@@ -174,6 +182,13 @@ public class Phase2Tests
         Assert.Equal("MOMO123456", payment.ReferenceCode);
         Assert.Equal(PaymentStatus.Completed, payment.Status);
         Assert.Throws<ParkingDomainException>(() => ewallet.Pay(session, 6_000, May10, null)); // thiếu mã giao dịch
+
+        // Mở rộng thêm cho phần demo: thẻ ngân hàng qua POS, cùng cơ chế Resolver
+        var bankCard = Assert.IsType<BankCardPayment>(resolver.Resolve("BankCard"));
+        var posPayment = bankCard.Pay(session, 6_000, May10.AddHours(10), " POS-0012345 ");
+        Assert.Equal("BankCard", posPayment.MethodCode);
+        Assert.Equal("POS-0012345", posPayment.ReferenceCode);
+        Assert.Throws<ParkingDomainException>(() => bankCard.Pay(session, 6_000, May10, "")); // thiếu mã chuẩn chi
 
         var withoutExtension = new PaymentMethodResolver(new IPaymentMethod[] { new CashPayment() });
         Assert.Throws<ParkingDomainException>(() => withoutExtension.Resolve("EWallet"));
@@ -311,11 +326,16 @@ public class Phase2Tests
 
         var report = new ReportService(repo, managerUser);
         var revenue = await report.GetRevenueSummaryAsync(query);
-        Assert.Equal(164_600, revenue.TotalRevenue);
+        Assert.Equal(164_000, revenue.TotalRevenue);   // 5.400 + 1.600 + 56.000 + 101.000
         Assert.Equal(150_000, revenue.TotalFine);
-        Assert.Equal(14_600, revenue.TotalParkingFee);
+        Assert.Equal(14_000, revenue.TotalParkingFee);
         Assert.Equal(4, revenue.PaymentCount);
-        Assert.Equal(7_600, revenue.ByMethod.Single(m => m.MethodCode == "CardBalance").Amount);
+        Assert.Equal(7_000, revenue.ByMethod.Single(m => m.MethodCode == "CardBalance").Amount); // 5.400 (SV) + 1.600 (CB)
+
+        // Dữ liệu mẫu đồng bộ với chuỗi Decorator: T_SV_01 nạp 200.000đ, trừ 5.400đ (giảm 10%) → còn 194.600đ
+        var tSv01 = (MemberCard)db.ParkingCards.Single(c => c.CardId == "T_SV_01");
+        Assert.Equal(194_600, tSv01.Balance);
+        Assert.Equal(5_400, db.ParkingSessions.Single(s => s.SessionId == "S_20260508_001").ParkingFee);
         Assert.Equal(56_000, revenue.ByMethod.Single(m => m.MethodCode == "QrTransfer").Amount);
         Assert.Equal(101_000, revenue.ByMethod.Single(m => m.MethodCode == "Cash").Amount);
 

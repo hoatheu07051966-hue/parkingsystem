@@ -1,4 +1,5 @@
 using Parking.Domain.Entities;
+using Parking.Domain.Enums;
 using Parking.Domain.Exceptions;
 
 namespace Parking.Domain.Patterns;
@@ -22,26 +23,50 @@ public sealed class TimeSlotPricingStrategy : IPricingStrategy
         if (outTime < session.CheckInTime)
             throw new ParkingDomainException("Thời gian ra không được nhỏ hơn thời gian vào.");
 
+        long total = SumSlotFees(session.VehicleType, session.CheckInTime, outTime, rules);
+
+        // Vào và ra cùng ngày nằm trọn ngoài khung giờ ([22:00, 24:00) hoặc [00:00, 06:00)): thu đơn giá thấp nhất
+        if (total == 0L && session.CheckInTime.Date == outTime.Date)
+        {
+            var checkInDate = DateOnly.FromDateTime(session.CheckInTime);
+            total = rules
+                .Where(r => r.VehicleType == session.VehicleType && r.IsEffectiveAt(checkInDate))
+                .Min(r => r.UnitPrice);
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// Cộng đơn giá mọi khung giờ giao với khoảng [from, to] trên từng ngày (không áp dụng quy tắc
+    /// "thu đơn giá thấp nhất" khi trọn ngoài khung giờ). Dùng chung cho các chiến lược tính phí theo ngày.
+    /// </summary>
+    public static long SumSlotFees(VehicleType vehicleType, DateTime from, DateTime to, IReadOnlyList<PricingRule> rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        if (to < from)
+            throw new ParkingDomainException("Thời gian ra không được nhỏ hơn thời gian vào.");
+
         long total = 0L;
-        var currentDate = DateOnly.FromDateTime(session.CheckInTime);
-        var endDate = DateOnly.FromDateTime(outTime);
+        var currentDate = DateOnly.FromDateTime(from);
+        var endDate = DateOnly.FromDateTime(to);
 
         while (currentDate <= endDate)
         {
             var dayFloor = currentDate.ToDateTime(TimeOnly.MinValue);
             var dayCeil = currentDate.AddDays(1).ToDateTime(TimeOnly.MinValue);
 
-            var dayStart = session.CheckInTime > dayFloor ? session.CheckInTime : dayFloor;
-            var dayEnd = outTime < dayCeil ? outTime : dayCeil;
+            var dayStart = from > dayFloor ? from : dayFloor;
+            var dayEnd = to < dayCeil ? to : dayCeil;
 
             var activeDayRules = rules
-                .Where(r => r.VehicleType == session.VehicleType && r.IsEffectiveAt(currentDate))
+                .Where(r => r.VehicleType == vehicleType && r.IsEffectiveAt(currentDate))
                 .OrderBy(r => r.StartTime)
                 .ToList();
 
             if (activeDayRules.Count == 0)
                 throw new ParkingDomainException(
-                    $"Chưa cấu hình biểu phí cho loại xe {session.VehicleType} ngày {currentDate:dd/MM/yyyy}.");
+                    $"Chưa cấu hình biểu phí cho loại xe {vehicleType} ngày {currentDate:dd/MM/yyyy}.");
 
             foreach (var rule in activeDayRules)
             {
@@ -55,15 +80,6 @@ public sealed class TimeSlotPricingStrategy : IPricingStrategy
             }
 
             currentDate = currentDate.AddDays(1);
-        }
-
-        // Vào và ra cùng ngày nằm trọn ngoài khung giờ ([22:00, 24:00) hoặc [00:00, 06:00)): thu đơn giá thấp nhất
-        if (total == 0L && session.CheckInTime.Date == outTime.Date)
-        {
-            var checkInDate = DateOnly.FromDateTime(session.CheckInTime);
-            total = rules
-                .Where(r => r.VehicleType == session.VehicleType && r.IsEffectiveAt(checkInDate))
-                .Min(r => r.UnitPrice);
         }
 
         return total;
